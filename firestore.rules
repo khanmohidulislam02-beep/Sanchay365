@@ -1,0 +1,223 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidUserProfile(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.planMode in ['progressive', 'fixed']
+        && data.baseAmount is number
+        && data.baseAmount >= 1
+        && data.baseAmount <= 1000000
+        && data.fixedAmount is number
+        && data.fixedAmount >= 1
+        && data.fixedAmount <= 10000000
+        && data.currencyCode in ['BDT', 'INR', 'USD', 'EUR', 'GBP']
+        && data.startDate is string
+        && data.startDate.size() == 10
+        && data.startDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.activeLanguageId is string
+        && data.activeLanguageId.size() >= 1
+        && data.activeLanguageId.size() <= 40
+        && data.activeLanguageId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.numeralSystem in ['en', 'bn']
+        && data.theme in ['light', 'dark']
+        && (!('showBalanceTap' in data) || data.showBalanceTap is bool)
+        && (!('profileStatus' in data) || (data.profileStatus is string && data.profileStatus.size() <= 140))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavingsEntry(data, userId, dayKey) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.day is int
+        && data.day >= 1
+        && data.day <= 365
+        && dayKey == 'day_' + string(data.day)
+        && data.saved is bool
+        && data.amount is number
+        && data.amount >= 0
+        && data.amount <= 100000000
+        && data.note is string
+        && data.note.size() <= 240
+        && data.savedAt is string
+        && data.savedAt.size() <= 25
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomLanguage(data, userId, langId) {
+      return langId != 'en'
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.langId is string
+        && data.langId == langId
+        && data.langId.size() >= 1
+        && data.langId.size() <= 40
+        && data.langId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 48
+        && data.nativeName is string
+        && data.nativeName.size() >= 1
+        && data.nativeName.size() <= 48
+        && data.code is string
+        && data.code.size() >= 1
+        && data.code.size() <= 12
+        && data.code.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.direction in ['ltr', 'rtl']
+        && data.baseLocale in ['en', 'bn', 'hi', 'es', 'fr', 'ar', 'pt', 'id']
+        && data.overrides is map
+        && data.overrides.size() <= 60
+        && data.updatedAt is timestamp;
+    }
+
+    // --- User Profile Document ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().keys().hasAll([
+          'ownerId', 'planMode', 'baseAmount', 'fixedAmount',
+          'currencyCode', 'startDate', 'activeLanguageId',
+          'numeralSystem', 'theme', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'planMode', 'baseAmount', 'fixedAmount',
+          'currencyCode', 'startDate', 'activeLanguageId',
+          'numeralSystem', 'theme', 'showBalanceTap', 'profileStatus', 'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'planMode', 'baseAmount', 'fixedAmount', 'currencyCode', 'startDate', 'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'activeLanguageId', 'numeralSystem', 'theme', 'showBalanceTap', 'profileStatus', 'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'planMode', 'baseAmount', 'fixedAmount', 'currencyCode', 'startDate',
+            'activeLanguageId', 'numeralSystem', 'theme', 'showBalanceTap', 'profileStatus', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // --- 365-Day Savings Entries Subcollection ---
+      match /entries/{dayKey} {
+        allow get: if isValidId(userId) && isValidId(dayKey) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(dayKey)
+          && dayKey.matches('^day_([1-9]|[1-9][0-9]|[12][0-9]{2}|3[0-5][0-9]|36[0-5])$')
+          && isOwner(userId)
+          && isValidSavingsEntry(incoming(), userId, dayKey)
+          && incoming().keys().hasAll([
+            'ownerId', 'day', 'saved', 'amount', 'note', 'savedAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'day', 'saved', 'amount', 'note', 'savedAt', 'updatedAt'
+          ])
+          && incoming().updatedAt == request.time;
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(dayKey)
+          && isOwner(userId)
+          && isValidSavingsEntry(incoming(), userId, dayKey)
+          && incoming().ownerId == existing().ownerId
+          && incoming().day == existing().day
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'saved', 'amount', 'note', 'savedAt', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(dayKey) && isOwner(userId);
+      }
+
+      // --- Installed Preset / Custom Languages Subcollection ---
+      match /languages/{langId} {
+        allow get: if isValidId(userId) && isValidId(langId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(langId)
+          && isOwner(userId)
+          && isValidCustomLanguage(incoming(), userId, langId)
+          && incoming().keys().hasAll([
+            'ownerId', 'langId', 'name', 'nativeName', 'code',
+            'direction', 'baseLocale', 'overrides', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'langId', 'name', 'nativeName', 'code',
+            'direction', 'baseLocale', 'overrides', 'updatedAt'
+          ])
+          && incoming().updatedAt == request.time;
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(langId)
+          && langId != 'en'
+          && isOwner(userId)
+          && isValidCustomLanguage(incoming(), userId, langId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().langId == existing().langId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'nativeName', 'code', 'direction', 'baseLocale', 'overrides', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(langId) && langId != 'en' && isOwner(userId);
+      }
+    }
+  }
+}

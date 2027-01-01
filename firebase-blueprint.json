@@ -1,0 +1,217 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile and savings tracker configuration for a single owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "planMode": {
+          "type": "string",
+          "enum": ["progressive", "fixed"],
+          "description": "Savings calculation mode."
+        },
+        "baseAmount": {
+          "type": "number",
+          "description": "Multiplier for progressive mode (amount * day)."
+        },
+        "fixedAmount": {
+          "type": "number",
+          "description": "Daily fixed deposit amount for fixed mode."
+        },
+        "currencyCode": {
+          "type": "string",
+          "enum": ["BDT", "INR", "USD", "EUR", "GBP"],
+          "description": "Selected currency code."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "ISO YYYY-MM-DD challenge start date.",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "activeLanguageId": {
+          "type": "string",
+          "description": "ID of the currently active UI language.",
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "numeralSystem": {
+          "type": "string",
+          "enum": ["en", "bn"],
+          "description": "Displayed numeral digits (English or Bengali)."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "description": "UI theme preference."
+        },
+        "showBalanceTap": {
+          "type": "boolean",
+          "description": "Whether the top-left tap-for-balance button is visible on the Home page."
+        },
+        "profileStatus": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Optional personal status or motivational note shown below the Home orb."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "planMode",
+        "baseAmount",
+        "fixedAmount",
+        "currencyCode",
+        "startDate",
+        "activeLanguageId",
+        "numeralSystem",
+        "theme",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavingsEntry": {
+      "title": "SavingsEntry",
+      "description": "Single day deposit record (day 1 to 365) inside a user's entries subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "day": {
+          "type": "number",
+          "description": "Challenge day number from 1 to 365."
+        },
+        "saved": {
+          "type": "boolean",
+          "description": "Whether this day is marked as saved."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Actual deposited amount for the day."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note for the deposit.",
+          "maxLength": 240
+        },
+        "savedAt": {
+          "type": "string",
+          "description": "Optional ISO date string YYYY-MM-DD when marked saved.",
+          "maxLength": 25
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last entry modification."
+        }
+      },
+      "required": [
+        "ownerId",
+        "day",
+        "saved",
+        "amount",
+        "note",
+        "savedAt",
+        "updatedAt"
+      ]
+    },
+    "CustomLanguage": {
+      "title": "CustomLanguage",
+      "description": "User-installed preset or custom language configuration (English is built-in and locked).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "langId": {
+          "type": "string",
+          "description": "Unique language ID (cannot overwrite locked 'en').",
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "English display name of the language.",
+          "maxLength": 48
+        },
+        "nativeName": {
+          "type": "string",
+          "description": "Native script display name of the language.",
+          "maxLength": 48
+        },
+        "code": {
+          "type": "string",
+          "description": "ISO or custom short code.",
+          "maxLength": 12,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["ltr", "rtl"],
+          "description": "Text reading direction."
+        },
+        "baseLocale": {
+          "type": "string",
+          "enum": ["en", "bn", "hi", "es", "fr", "ar", "pt", "id"],
+          "description": "Fallback base dictionary used for missing keys."
+        },
+        "overrides": {
+          "type": "object",
+          "description": "Map of custom translation key overrides (max 60 keys)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last language modification."
+        }
+      },
+      "required": [
+        "ownerId",
+        "langId",
+        "name",
+        "nativeName",
+        "code",
+        "direction",
+        "baseLocale",
+        "overrides",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private savings settings and plan configuration owned strictly by {userId}."
+    },
+    "/users/{userId}/entries/{dayKey}": {
+      "schema": { "$ref": "#/entities/SavingsEntry" },
+      "description": "Per-day savings records (day_1..day_365) owned strictly by {userId}."
+    },
+    "/users/{userId}/languages/{langId}": {
+      "schema": { "$ref": "#/entities/CustomLanguage" },
+      "description": "Installed preset or custom languages owned strictly by {userId}; locked 'en' cannot be stored or overwritten."
+    }
+  }
+}
