@@ -211,12 +211,19 @@ export async function fetchUserEntries(uid: string): Promise<EntriesMap> {
       const data = docSnap.data();
       const day = Math.floor(Number(data.day));
       if (day >= 1 && day <= 365) {
+        const updatedMs =
+          data.updatedAt && typeof data.updatedAt.toMillis === 'function'
+            ? data.updatedAt.toMillis()
+            : undefined;
         result[day] = {
           day,
           saved: Boolean(data.saved),
           amount: Math.max(0, Math.min(100000000, Number(data.amount) || 0)),
           note: typeof data.note === 'string' ? data.note.slice(0, 240) : '',
           savedAt: typeof data.savedAt === 'string' ? data.savedAt.slice(0, 25) : '',
+          ...(typeof updatedMs === 'number' && Number.isFinite(updatedMs)
+            ? { paidAtMs: updatedMs }
+            : {}),
         };
       }
     });

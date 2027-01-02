@@ -1,9 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, Clock, Eye, Plus } from 'lucide-react';
-import { formatCurrency, formatDigits, TranslationKey } from '../i18n/translations';
+import {
+  MONTH_NAMES_BN,
+  MONTH_NAMES_EN,
+  formatCurrency,
+  formatDigits,
+  TranslationKey,
+} from '../i18n/translations';
 import {
   formatShortDate,
   getDayDate,
+  getPaidDateISO,
   getPaidDatesSet,
   getTodayISO,
   parseISODate,
@@ -129,6 +136,31 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const visibleAlertItems = unpaidAlertItems.slice(-2); // show latest up to 2 clearly inline
   const extraAlertCount = Math.max(0, unpaidAlertItems.length - visibleAlertItems.length);
 
+  // Recent up to 7 completed payments ordered newest paid -> oldest paid (green boxes only)
+  const recentPayments = useMemo(() => {
+    const monthArr = locale === 'bn' ? MONTH_NAMES_BN : MONTH_NAMES_EN;
+    return Object.values(entries)
+      .filter((entry) => Boolean(entry?.saved))
+      .map((entry) => {
+        const paidISO = getPaidDateISO(entry, settings.startDate);
+        const dateObj = parseISODate(paidISO);
+        return {
+          day: entry.day,
+          paidISO,
+          paidAtMs: entry.paidAtMs ?? 0,
+          dayNum: dateObj.getDate(),
+          monthLabel: monthArr[dateObj.getMonth()] ?? MONTH_NAMES_EN[dateObj.getMonth()],
+          amount: Number(entry.amount) || 0,
+        };
+      })
+      .sort((a, b) => {
+        if (b.paidISO !== a.paidISO) return b.paidISO.localeCompare(a.paidISO);
+        if (b.paidAtMs !== a.paidAtMs) return b.paidAtMs - a.paidAtMs;
+        return b.day - a.day;
+      })
+      .slice(0, 7);
+  }, [entries, settings.startDate, locale]);
+
   // Filled Red Percentage Orb (using the donut chart's #E53935 red & #B91C1C border)
   const clampedPct = Math.max(0, Math.min(100, stats.percent));
   const savedPctLabel =
@@ -147,7 +179,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const liquidSurfaceY = 224 - (visualFillPct / 100) * 220;
 
   return (
-    <div className="space-y-3.5 sm:space-y-4">
+    <div className="pt-4 sm:pt-6 space-y-3.5 sm:space-y-4">
       {/* 0. Red Unpaid Alert Line — tap anywhere to open the full 1–365 unpaid calendar */}
       {unpaidAlertItems.length > 0 && (
         <button
@@ -180,7 +212,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={() => onOpenDaysPopup('saved')}
-          className="min-h-[46px] px-3 sm:px-4 py-2 rounded-2xl border border-[#16A34A]/30 bg-[#16A34A]/8 hover:bg-[#16A34A]/14 dark:border-[#22C55E]/35 dark:bg-[#22C55E]/10 dark:hover:bg-[#22C55E]/16 text-[#15803D] dark:text-[#4ADE80] flex items-center justify-center gap-2 text-[13px] sm:text-sm font-semibold transition-colors cursor-pointer active:scale-[0.98] min-w-0"
+          className="min-h-[46px] px-3 sm:px-4 py-2 rounded-2xl border border-[#15803D]/45 bg-[#16A34A]/16 hover:bg-[#16A34A]/22 dark:border-[#22C55E]/50 dark:bg-[#22C55E]/18 dark:hover:bg-[#22C55E]/25 text-[#166534] dark:text-[#6EE79A] flex items-center justify-center gap-2 text-[13px] sm:text-sm font-semibold transition-colors cursor-pointer active:scale-[0.98] min-w-0"
         >
           <Check className="w-4 h-4 stroke-[2.5] shrink-0" />
           <span className="num truncate whitespace-nowrap">
@@ -192,7 +224,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={() => onOpenDaysPopup('remaining')}
-          className="min-h-[46px] px-3 sm:px-4 py-2 rounded-2xl border border-[#DC2626]/25 bg-[#DC2626]/6 hover:bg-[#DC2626]/12 dark:border-[#EF4444]/35 dark:bg-[#EF4444]/10 dark:hover:bg-[#EF4444]/16 text-[#B91C1C] dark:text-[#F87171] flex items-center justify-center gap-2 text-[13px] sm:text-sm font-semibold transition-colors cursor-pointer active:scale-[0.98] min-w-0"
+          className="min-h-[46px] px-3 sm:px-4 py-2 rounded-2xl border border-[#B91C1C]/40 bg-[#DC2626]/14 hover:bg-[#DC2626]/20 dark:border-[#EF4444]/50 dark:bg-[#EF4444]/18 dark:hover:bg-[#EF4444]/25 text-[#991B1B] dark:text-[#FCA5A5] flex items-center justify-center gap-2 text-[13px] sm:text-sm font-semibold transition-colors cursor-pointer active:scale-[0.98] min-w-0"
         >
           <Clock className="w-4 h-4 shrink-0" />
           <span className="num truncate whitespace-nowrap">
@@ -214,13 +246,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             onClick={handleToggleBalance}
             aria-label={balanceVisible ? t('totalSaved') : t('tapForBalance')}
             aria-pressed={balanceVisible}
-            className={`min-h-[54px] px-2.5 sm:px-3.5 py-2 rounded-2xl border flex items-center justify-start gap-2 sm:gap-2.5 text-[13px] sm:text-sm font-medium transition-colors cursor-pointer active:scale-[0.98] min-w-0 ${
+            className={`min-h-[54px] px-2.5 sm:px-3.5 py-2 rounded-2xl border flex items-center justify-start gap-2 sm:gap-2.5 text-[13px] sm:text-sm font-semibold transition-colors cursor-pointer active:scale-[0.98] min-w-0 ${
               balanceVisible
-                ? 'bg-[#0D7A5F]/10 border-[#0D7A5F]/40 text-[#0D7A5F] dark:bg-[#2CC49B]/14 dark:border-[#2CC49B]/45 dark:text-[#2CC49B]'
-                : 'bg-white border-[#DCE4E0] text-[#111C19] hover:border-[#0D7A5F]/50 dark:bg-[#121A18] dark:border-[#24342F] dark:text-[#ECF2F0] dark:hover:border-[#2CC49B]/50'
+                ? 'border-[#15803D]/65 bg-[#16A34A]/24 text-[#14532D] dark:border-[#22C55E]/70 dark:bg-[#22C55E]/26 dark:text-[#86EFAC]'
+                : 'border-[#15803D]/45 bg-[#16A34A]/16 hover:bg-[#16A34A]/22 text-[#166534] dark:border-[#22C55E]/50 dark:bg-[#22C55E]/18 dark:hover:bg-[#22C55E]/25 dark:text-[#6EE79A]'
             }`}
           >
-            <span className="w-8 h-8 rounded-xl bg-[#0D7A5F] dark:bg-[#2CC49B] text-white dark:text-[#0B1110] inline-flex items-center justify-center text-sm font-semibold shrink-0">
+            <span className="w-8 h-8 rounded-xl bg-[#15803D] dark:bg-[#16A34A] text-white dark:text-[#0B1110] inline-flex items-center justify-center text-sm font-semibold shrink-0">
               {balanceVisible ? <Eye className="w-4 h-4" /> : currencySymbol}
             </span>
             <span className="num truncate whitespace-nowrap">
@@ -234,9 +266,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={onOpenQuickPay}
-          className="min-h-[54px] px-2.5 sm:px-3.5 py-2 rounded-2xl bg-white dark:bg-[#121A18] border border-[#DCE4E0] dark:border-[#24342F] hover:border-[#0D7A5F] dark:hover:border-[#2CC49B] flex items-center justify-start gap-2 sm:gap-2.5 text-[13px] sm:text-sm font-medium text-[#111C19] dark:text-[#ECF2F0] transition-colors cursor-pointer active:scale-[0.98] group min-w-0"
+          className="min-h-[54px] px-2.5 sm:px-3.5 py-2 rounded-2xl border border-[#15803D]/45 bg-[#16A34A]/16 hover:bg-[#16A34A]/22 dark:border-[#22C55E]/50 dark:bg-[#22C55E]/18 dark:hover:bg-[#22C55E]/25 flex items-center justify-start gap-2 sm:gap-2.5 text-[13px] sm:text-sm font-semibold text-[#166534] dark:text-[#6EE79A] transition-colors cursor-pointer active:scale-[0.98] group min-w-0"
         >
-          <span className="w-8 h-8 rounded-xl bg-[#0D7A5F] group-hover:bg-[#0A634D] dark:bg-[#2CC49B] dark:group-hover:bg-[#25B08B] text-white dark:text-[#0B1110] inline-flex items-center justify-center shrink-0 transition-colors">
+          <span className="w-8 h-8 rounded-xl bg-[#15803D] group-hover:bg-[#166534] dark:bg-[#16A34A] dark:group-hover:bg-[#22C55E] text-white dark:text-[#0B1110] inline-flex items-center justify-center shrink-0 transition-colors">
             <Plus className="w-4.5 h-4.5 stroke-[2.2]" />
           </span>
           <span className="truncate whitespace-nowrap">
@@ -320,6 +352,45 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </p>
         )}
       </div>
+
+      {/* 4. Recent Payment — up to 7 green boxes of latest completed payments (newest paid first) */}
+      <section className="pt-6 sm:pt-8 space-y-2.5">
+        <h2 className="text-xs font-semibold tracking-wide text-[#556660] dark:text-[#8FA39C] px-0.5">
+          Recent Payment
+        </h2>
+        {recentPayments.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-[#D2DCD8] dark:border-[#24342F] px-3.5 py-3 text-center text-xs text-[#6B7D77] dark:text-[#7E928B]">
+            {t('noSavedDaysYet')}
+          </div>
+        ) : (
+          <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+            {recentPayments.map((box, idx) => {
+              const dateLabel = `${formatDigits(box.dayNum, settings.numeralSystem)} ${box.monthLabel}`;
+              return (
+                <button
+                  key={`${box.day}-${box.paidISO}`}
+                  type="button"
+                  onClick={() => onEditDay(box.day)}
+                  aria-label={`${t('day')} ${formatDigits(box.day, settings.numeralSystem)} - ${dateLabel} - ${formatCurrency(box.amount, settings.currencyCode, settings.numeralSystem)}`}
+                  className={`min-h-[68px] sm:min-h-[76px] px-0.5 sm:px-1 py-2 sm:py-2.5 rounded-xl border border-[#15803D]/45 bg-[#16A34A]/16 hover:bg-[#16A34A]/22 text-[#166534] dark:border-[#22C55E]/50 dark:bg-[#22C55E]/18 dark:hover:bg-[#22C55E]/25 dark:text-[#6EE79A] flex flex-col items-center justify-between text-center transition-colors cursor-pointer active:scale-[0.97] min-w-0 ${
+                    idx === 0 ? 'ring-1 ring-inset ring-current/25' : ''
+                  }`}
+                >
+                  <span className="num text-[8.5px] sm:text-[10px] font-medium leading-none opacity-85 truncate max-w-full">
+                    {dateLabel}
+                  </span>
+                  <span className="num text-[13px] sm:text-[15px] font-bold leading-none">
+                    {formatDigits(box.day, settings.numeralSystem)}
+                  </span>
+                  <span className="num text-[8.5px] sm:text-[10px] font-semibold leading-none truncate max-w-full">
+                    {formatCurrency(box.amount, settings.currencyCode, settings.numeralSystem, true)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 };

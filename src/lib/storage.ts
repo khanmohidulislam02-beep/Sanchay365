@@ -97,6 +97,9 @@ export function loadLocalEntries(): EntriesMap {
             amount: Math.max(0, Math.min(100000000, Number(v.amount) || 0)),
             note: typeof v.note === 'string' ? v.note.slice(0, 240) : '',
             savedAt: typeof v.savedAt === 'string' ? v.savedAt.slice(0, 25) : '',
+            ...(typeof v.paidAtMs === 'number' && Number.isFinite(v.paidAtMs)
+              ? { paidAtMs: v.paidAtMs }
+              : {}),
           };
         }
       }
@@ -207,4 +210,255 @@ function triggerDownload(blob: Blob, filename: string): void {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+}
+
+export interface ImportedBackupData {
+  entries: EntriesMap;
+  entryCount: number;
+  savedCount: number;
+  settings?: Partial<UserSettings>;
+  languages?: LanguageConfig[];
+}
+
+const VALID_CURRENCIES: UserSettings['currencyCode'][] = ['BDT', 'INR', 'USD', 'EUR', 'GBP'];
+const VALID_LOCALES: LanguageConfig['baseLocale'][] = ['en', 'bn', 'hi', 'es', 'fr', 'ar', 'pt', 'id'];
+
+function sanitizeEntry(day: number, raw: Record<string, unknown>): EntriesMap[number] {
+  const saved = Boolean(raw.saved);
+  const amount = Math.max(0, Math.min(100000000, Number(raw.amount) || 0));
+  const note = typeof raw.note === 'string' ? raw.note.trim().slice(0, 240) : '';
+  const savedAtRaw = typeof raw.savedAt === 'string' ? raw.savedAt.trim().slice(0, 25) : '';
+  const savedAt = savedAtRaw && /^\d{4}-\d{2}-\d{2}/.test(savedAtRaw) ? savedAtRaw.slice(0, 10) : '';
+  const paidAtMs =
+    typeof raw.paidAtMs === 'number' && Number.isFinite(raw.paidAtMs) && raw.paidAtMs > 0
+      ? raw.paidAtMs
+      : undefined;
+
+  return {
+    day,
+    saved,
+    amount: saved ? amount : 0,
+    note,
+    savedAt: saved ? savedAt : '',
+    ...(paidAtMs ? { paidAtMs } : {}),
+  };
+}
+
+export function parseImportedJSON(rawText: string): ImportedBackupData {
+  const cleaned = rawText.replace(/^\uFEFF/, '').trim();
+  if (!cleaned) {
+    throw new Error('Empty JSON file');
+  }
+  const parsed = JSON.parse(cleaned) as Record<string, unknown>;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Invalid backup structure');
+  }
+
+  const rawEntries =
+    parsed.entries && typeof parsed.entries === 'object' && !Array.isArray(parsed.entries)
+      ? (parsed.entries as Record<string, unknown>)
+      : parsed;
+
+  const entries: EntriesMap = {};
+  let entryCount = 0;
+  let savedCount = 0;
+
+  for (const [key, val] of Object.entries(rawEntries)) {
+    const day = Number(key);
+    if (
+      Number.isInteger(day) &&
+      day >= 1 &&
+      day <= 365 &&
+      val &&
+      typeof val === 'object' &&
+      !Array.isArray(val)
+    ) {
+      const sanitized = sanitizeEntry(day, val as Record<string, unknown>);
+      entries[day] = sanitized;
+      entryCount += 1;
+      if (sanitized.saved) savedCount += 1;
+    }
+  }
+
+  let settings: Partial<UserSettings> | undefined;
+  if (parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings)) {
+    const s = parsed.settings as Record<string, unknown>;
+    const partial: Partial<UserSettings> = {};
+    if (s.planMode === 'progressive' || s.planMode === 'fixed') partial.planMode = s.planMode;
+    if (Number.isFinite(Number(s.baseAmount)) && Number(s.baseAmount) >= 1) {
+      partial.baseAmount = Math.min(1000000, Number(s.baseAmount));
+    }
+    if (Number.isFinite(Number(s.fixedAmount)) && Number(s.fixedAmount) >= 1) {
+      partial.fixedAmount = Math.min(10000000, Number(s.fixedAmount));
+    }
+    if (VALID_CURRENCIES.includes(String(s.currencyCode) as UserSettings['currencyCode'])) {
+      partial.currencyCode = s.currencyCode as UserSettings['currencyCode'];
+    }
+    if (typeof s.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.startDate)) {
+      partial.startDate = s.startDate;
+    }
+    if (typeof s.activeLanguageId === 'string' && s.activeLanguageId.trim().length > 0) {
+      partial.activeLanguageId = s.activeLanguageId.trim().slice(0, 40);
+    }
+    if (s.numeralSystem === 'en' || s.numeralSystem === 'bn') {
+      partial.numeralSystem = s.numeralSystem;
+    }
+    if (s.theme === 'light' || s.theme === 'dark') {
+      partial.theme = s.theme;
+    }
+    if (typeof s.showBalanceTap === 'boolean') {
+      partial.showBalanceTap = s.showBalanceTap;
+    }
+    if (typeof s.profileStatus === 'string') {
+      partial.profileStatus = s.profileStatus.slice(0, 140);
+    }
+    if (Object.keys(partial).length > 0) {
+      settings = partial;
+    }
+  }
+
+  let languages: LanguageConfig[] | undefined;
+  if (Array.isArray(parsed.languages)) {
+    const validLangs = parsed.languages
+      .filter(
+        (l): l is Record<string, unknown> =>
+          Boolean(l) &&
+          typeof l === 'object' &&
+          typeof (l as Record<string, unknown>).id === 'string' &&
+          (l as Record<string, unknown>).id !== 'en' &&
+          typeof (l as Record<string, unknown>).name === 'string' &&
+          typeof (l as Record<string, unknown>).nativeName === 'string' &&
+          typeof (l as Record<string, unknown>).code === 'string'
+      )
+      .slice(0, 25)
+      .map((l) => ({
+        id: String(l.id).slice(0, 40),
+        name: String(l.name).slice(0, 48),
+        nativeName: String(l.nativeName).slice(0, 48),
+        code: String(l.code).slice(0, 12),
+        direction: (l.direction === 'rtl' ? 'rtl' : 'ltr') as LanguageConfig['direction'],
+        baseLocale: VALID_LOCALES.includes(String(l.baseLocale) as LanguageConfig['baseLocale'])
+          ? (l.baseLocale as LanguageConfig['baseLocale'])
+          : 'en',
+        overrides:
+          l.overrides && typeof l.overrides === 'object' && !Array.isArray(l.overrides)
+            ? (l.overrides as Record<string, string>)
+            : {},
+        isLocked: false,
+        isDefault: false,
+      }));
+    if (validLangs.length > 0) {
+      languages = ensureLockedEnglish(validLangs);
+    }
+  }
+
+  if (entryCount === 0 && !settings && !languages) {
+    throw new Error('No valid backup data found');
+  }
+
+  return { entries, entryCount, savedCount, settings, languages };
+}
+
+function parseCsvRows(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const next = text[i + 1];
+
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        field += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\r' && next === '\n') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+      i += 1;
+    } else if (ch === '\n' || ch === '\r') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += ch;
+    }
+  }
+
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+
+  return rows.filter((r) => r.some((cell) => cell.trim().length > 0));
+}
+
+export function parseImportedCSV(rawText: string): ImportedBackupData {
+  const cleaned = rawText.replace(/^\uFEFF/, '');
+  const rows = parseCsvRows(cleaned);
+  if (rows.length < 2) {
+    throw new Error('CSV file has no data rows');
+  }
+
+  const headers = rows[0].map((h) => h.trim().toLowerCase());
+  const dayIdx = headers.indexOf('day');
+  if (dayIdx === -1) {
+    throw new Error('Missing Day column in CSV');
+  }
+  const statusIdx = headers.indexOf('status');
+  const amountIdx = headers.indexOf('savedamount') !== -1 ? headers.indexOf('savedamount') : headers.indexOf('amount');
+  const noteIdx = headers.indexOf('note');
+  const savedAtIdx = headers.indexOf('savedat');
+
+  const entries: EntriesMap = {};
+  let entryCount = 0;
+  let savedCount = 0;
+
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    const day = Number((r[dayIdx] ?? '').trim());
+    if (!Number.isInteger(day) || day < 1 || day > 365) continue;
+
+    const statusRaw = statusIdx !== -1 ? (r[statusIdx] ?? '').trim().toLowerCase() : '';
+    const amountRaw = amountIdx !== -1 ? Number((r[amountIdx] ?? '').trim()) || 0 : 0;
+    const saved =
+      statusRaw === 'saved' ||
+      statusRaw === 'true' ||
+      statusRaw === '1' ||
+      statusRaw === 'yes' ||
+      (statusIdx === -1 && amountRaw > 0);
+    const noteRaw = noteIdx !== -1 ? r[noteIdx] ?? '' : '';
+    const savedAtRaw = savedAtIdx !== -1 ? r[savedAtIdx] ?? '' : '';
+
+    const sanitized = sanitizeEntry(day, {
+      saved,
+      amount: amountRaw,
+      note: noteRaw,
+      savedAt: savedAtRaw,
+    });
+
+    entries[day] = sanitized;
+    entryCount += 1;
+    if (sanitized.saved) savedCount += 1;
+  }
+
+  if (entryCount === 0) {
+    throw new Error('No valid day rows found in CSV');
+  }
+
+  return { entries, entryCount, savedCount };
 }

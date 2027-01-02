@@ -106,6 +106,11 @@ export type TranslationKey =
   | 'syncLocalNotice'
   | 'exportCsv'
   | 'exportJson'
+  | 'importCsv'
+  | 'importJson'
+  | 'importSuccess'
+  | 'importFailed'
+  | 'importHint'
   | 'resetAll'
   | 'resetConfirmTitle'
   | 'resetConfirmBody'
@@ -155,7 +160,40 @@ export type TranslationKey =
   | 'installmentLabel'
   | 'slotLabel'
   | 'depositNumberSuffix'
-  | 'notPaidSuffix';
+  | 'notPaidSuffix'
+  | 'settingsSecurity'
+  | 'settingsSecurityDesc'
+  | 'lockEnableTitle'
+  | 'lockEnableDesc'
+  | 'lockUsername'
+  | 'lockPassword'
+  | 'lockPasswordKeepHint'
+  | 'lockRecoveryPhone'
+  | 'lockRecoveryPhoneKeepHint'
+  | 'lockFingerprintTitle'
+  | 'lockFingerprintDesc'
+  | 'lockBioUnsupported'
+  | 'lockBioFailed'
+  | 'lockBioReady'
+  | 'lockBioPendingHint'
+  | 'lockBioSetupNow'
+  | 'lockSaved'
+  | 'lockDisabled'
+  | 'lockNow'
+  | 'lockScreenSubtitle'
+  | 'lockRecoverSubtitle'
+  | 'lockNewPasswordSubtitle'
+  | 'lockUnlockBtn'
+  | 'lockUseFingerprint'
+  | 'lockForgotPassword'
+  | 'lockVerifyBtn'
+  | 'lockNewPassword'
+  | 'lockInvalidCreds'
+  | 'lockRecoveryMismatch'
+  | 'lockUsernameRequired'
+  | 'lockPasswordShort'
+  | 'lockPhoneInvalid'
+  | 'lockTooManyAttempts';
 
 export const EDITABLE_TRANSLATION_KEYS: TranslationKey[] = [
   'appName',
@@ -285,6 +323,11 @@ export const BASE_TRANSLATIONS: Record<BaseLocale, Record<TranslationKey, string
     syncLocalNotice: 'Local entries found. Sync them to your cloud account?',
     exportCsv: 'Export CSV',
     exportJson: 'Export JSON',
+    importCsv: 'Import CSV',
+    importJson: 'Import JSON',
+    importSuccess: 'Backup imported',
+    importFailed: 'Invalid or unsupported backup file.',
+    importHint: 'Select a previously exported CSV or JSON file to restore your savings.',
     resetAll: 'Clear All & Start Fresh',
     resetConfirmTitle: 'Clear all records and start fresh?',
     resetConfirmBody: 'This will erase all saved deposits and notes and reset your start date to today so you can begin from Day 1. Your plan type, currency, and languages will stay intact.',
@@ -335,6 +378,39 @@ export const BASE_TRANSLATIONS: Record<BaseLocale, Record<TranslationKey, string
     slotLabel: 'Amount #',
     depositNumberSuffix: 'deposit',
     notPaidSuffix: 'not paid',
+    settingsSecurity: 'Lock & Security',
+    settingsSecurityDesc: 'App lock with username, password, recovery phone & fingerprint',
+    lockEnableTitle: 'Enable App Lock',
+    lockEnableDesc: 'Require security verification when opening the app.',
+    lockUsername: 'Username',
+    lockPassword: 'Password',
+    lockPasswordKeepHint: 'Leave blank to keep current password',
+    lockRecoveryPhone: 'Recovery Phone Number',
+    lockRecoveryPhoneKeepHint: 'Leave blank to keep saved number',
+    lockFingerprintTitle: 'Fingerprint & Face Lock',
+    lockFingerprintDesc: 'Use device fingerprint or Face ID to unlock faster.',
+    lockBioUnsupported: 'Direct browser or installed app is required to activate fingerprint & face lock.',
+    lockBioFailed: 'Fingerprint or face setup was cancelled or unavailable here. Try in Chrome or installed app.',
+    lockBioReady: 'Fingerprint & Face Lock is active on this device.',
+    lockBioPendingHint: 'Enabled — open in Chrome or the installed app to finish biometric setup.',
+    lockBioSetupNow: 'Set up now',
+    lockSaved: 'Security settings saved',
+    lockDisabled: 'App lock turned off',
+    lockNow: 'Lock App Now',
+    lockScreenSubtitle: 'Enter your username and password to continue.',
+    lockRecoverSubtitle: 'Verify your username and recovery phone number.',
+    lockNewPasswordSubtitle: 'Create a new password for your app lock.',
+    lockUnlockBtn: 'Unlock',
+    lockUseFingerprint: 'Unlock with Fingerprint',
+    lockForgotPassword: 'Forgot password?',
+    lockVerifyBtn: 'Verify & Continue',
+    lockNewPassword: 'New Password',
+    lockInvalidCreds: 'Incorrect username or password.',
+    lockRecoveryMismatch: 'Username or recovery phone number did not match.',
+    lockUsernameRequired: 'Username must be at least 2 characters.',
+    lockPasswordShort: 'Password must be at least 4 characters.',
+    lockPhoneInvalid: 'Enter a valid recovery phone number.',
+    lockTooManyAttempts: 'Too many failed attempts. Try again in',
   },
   bn: {
     appName: 'সঞ্চয় ৩৬৫',
@@ -442,6 +518,11 @@ export const BASE_TRANSLATIONS: Record<BaseLocale, Record<TranslationKey, string
     syncLocalNotice: 'লোকাল ডেটা পাওয়া গেছে। ক্লাউড অ্যাকাউন্টে সিঙ্ক করবেন?',
     exportCsv: 'CSV ডাউনলোড',
     exportJson: 'JSON ডাউনলোড',
+    importCsv: 'CSV ইমপোর্ট',
+    importJson: 'JSON ইমপোর্ট',
+    importSuccess: 'ব্যাকআপ ইমপোর্ট সম্পন্ন',
+    importFailed: 'ফাইলটি সঠিক নয় বা সমর্থিত নয়।',
+    importHint: 'আগে এক্সপোর্ট করা CSV বা JSON ফাইল সিলেক্ট করে হিসাব ফিরিয়ে আনুন।',
     resetAll: 'সকল হিসাব মুছে নতুন শুরু',
     resetConfirmTitle: 'সকল হিসাব মুছে নতুন করে শুরু করবেন?',
     resetConfirmBody: 'এতে সব জমার হিসাব ও নোট একবারে মুছে যাবে এবং শুরুর তারিখ আজকে সেট হয়ে ১ম দিন থেকে নতুন করে শুরু হবে। আপনার প্ল্যান, মুদ্রা ও ভাষার সেটিংস ঠিক থাকবে।',
@@ -492,6 +573,39 @@ export const BASE_TRANSLATIONS: Record<BaseLocale, Record<TranslationKey, string
     slotLabel: 'টাকার স্লট #',
     depositNumberSuffix: 'নম্বর জমা',
     notPaidSuffix: 'দেওয়া হয়নি',
+    settingsSecurity: 'লক অ্যান্ড সিকিউরিটি',
+    settingsSecurityDesc: 'ইউজারনেম, পাসওয়ার্ড, রিকভারি ফোন ও ফিঙ্গারপ্রিন্ট লক',
+    lockEnableTitle: 'অ্যাপ লক চালু করুন',
+    lockEnableDesc: 'অ্যাপে ঢোকার সময় সিকিউরিটি যাচাই করতে হবে।',
+    lockUsername: 'ইউজারনেম',
+    lockPassword: 'পাসওয়ার্ড',
+    lockPasswordKeepHint: 'আগের পাসওয়ার্ড রাখতে ফাঁকা রাখুন',
+    lockRecoveryPhone: 'রিকভারি ফোন নাম্বার',
+    lockRecoveryPhoneKeepHint: 'আগের নাম্বার রাখতে ফাঁকা রাখুন',
+    lockFingerprintTitle: 'ফিঙ্গারপ্রিন্ট ও ফেস লক',
+    lockFingerprintDesc: 'দ্রুত আনলক করতে ডিভাইসের ফিঙ্গারপ্রিন্ট বা ফেস লক ব্যবহার করুন।',
+    lockBioUnsupported: 'ফিঙ্গারপ্রিন্ট ও ফেস লক চালু করতে সরাসরি Chrome ব্রাউজার বা ইনস্টল করা অ্যাপে খুলুন।',
+    lockBioFailed: 'ফিঙ্গারপ্রিন্ট বা ফেস সেটআপ বাতিল হয়েছে বা এই ভিউতে সাপোর্ট করছে না। সরাসরি Chrome বা অ্যাপে চেষ্টা করুন।',
+    lockBioReady: 'এই ডিভাইসে ফিঙ্গারপ্রিন্ট ও ফেস লক সক্রিয় আছে।',
+    lockBioPendingHint: 'চালু করা হয়েছে — সরাসরি Chrome বা ইনস্টল করা অ্যাপে খুলে বায়োমেট্রিক সেটআপ সম্পন্ন করুন।',
+    lockBioSetupNow: 'এখনই সেটআপ করুন',
+    lockSaved: 'সিকিউরিটি সেটিংস সেভ হয়েছে',
+    lockDisabled: 'অ্যাপ লক বন্ধ করা হয়েছে',
+    lockNow: 'এখনই লক করুন',
+    lockScreenSubtitle: 'অ্যাপে ঢুকতে ইউজারনেম ও পাসওয়ার্ড দিন।',
+    lockRecoverSubtitle: 'ইউজারনেম ও রিকভারি ফোন নাম্বার যাচাই করুন।',
+    lockNewPasswordSubtitle: 'নতুন একটি পাসওয়ার্ড সেট করুন।',
+    lockUnlockBtn: 'আনলক করুন',
+    lockUseFingerprint: 'ফিঙ্গারপ্রিন্ট দিয়ে আনলক',
+    lockForgotPassword: 'পাসওয়ার্ড ভুলে গেছেন?',
+    lockVerifyBtn: 'যাচাই করুন',
+    lockNewPassword: 'নতুন পাসওয়ার্ড',
+    lockInvalidCreds: 'ইউজারনেম বা পাসওয়ার্ড ভুল হয়েছে।',
+    lockRecoveryMismatch: 'ইউজারনেম বা রিকভারি ফোন নাম্বার মেলেনি।',
+    lockUsernameRequired: 'ইউজারনেম কমপক্ষে ২ অক্ষরের হতে হবে।',
+    lockPasswordShort: 'পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে।',
+    lockPhoneInvalid: 'সঠিক রিকভারি ফোন নাম্বার দিন।',
+    lockTooManyAttempts: 'অনেকবার ভুল চেষ্টা হয়েছে। অপেক্ষা করুন',
   },
   hi: {
     appName: 'संचय 365',
@@ -599,6 +713,11 @@ export const BASE_TRANSLATIONS: Record<BaseLocale, Record<TranslationKey, string
     syncLocalNotice: 'स्थानीय डेटा मिला। क्या क्लाउड में सिंक करें?',
     exportCsv: 'CSV निर्यात',
     exportJson: 'JSON निर्यात',
+    importCsv: 'CSV आयात',
+    importJson: 'JSON आयात',
+    importSuccess: 'बैकअप आयात सफल',
+    importFailed: 'अमान्य या असमर्थित बैकअप फ़ाइल।',
+    importHint: 'अपनी बचत वापस लाने के लिए पहले निर्यात की गई CSV या JSON फ़ाइल चुनें।',
     resetAll: 'सभी हिसाब मिटाकर नई शुरुआत करें',
     resetConfirmTitle: 'सभी हिसाब मिटाकर नई शुरुआत करें?',
     resetConfirmBody: 'इससे सभी जमा दिन और नोट्स मिट जाएंगे और प्रारंभ तिथि आज से शुरू होगी। आपकी योजना और भाषा सेटिंग्स सुरक्षित रहेंगी।',
@@ -649,6 +768,39 @@ export const BASE_TRANSLATIONS: Record<BaseLocale, Record<TranslationKey, string
     slotLabel: 'राशि #',
     depositNumberSuffix: 'नंबर जमा',
     notPaidSuffix: 'जमा नहीं हुआ',
+    settingsSecurity: 'लॉक और सुरक्षा',
+    settingsSecurityDesc: 'यूज़रनेम, पासवर्ड, रिकवरी फ़ोन और फ़िंगरप्रिंट लॉक',
+    lockEnableTitle: 'ऐप लॉक चालू करें',
+    lockEnableDesc: 'ऐप खोलते समय सुरक्षा जांच आवश्यक होगी।',
+    lockUsername: 'यूज़रनेम',
+    lockPassword: 'पासवर्ड',
+    lockPasswordKeepHint: 'वर्तमान पासवर्ड रखने के लिए खाली छोड़ें',
+    lockRecoveryPhone: 'रिकवरी फ़ोन नंबर',
+    lockRecoveryPhoneKeepHint: 'सहेजा गया नंबर रखने के लिए खाली छोड़ें',
+    lockFingerprintTitle: 'फ़िंगरप्रिंट और फेस लॉक',
+    lockFingerprintDesc: 'जल्दी अनलॉक करने के लिए फ़िंगरप्रिंट या फेस लॉक का उपयोग करें।',
+    lockBioUnsupported: 'फ़िंगरप्रिंट और फेस लॉक के लिए ऐप को सीधे Chrome या इंस्टॉल किए गए ऐप में खोलें।',
+    lockBioFailed: 'बायोमेट्रिक सेटअप रद्द हो गया या यहाँ उपलब्ध नहीं है। सीधे Chrome में प्रयास करें।',
+    lockBioReady: 'इस डिवाइस पर फ़िंगरप्रिंट और फेस लॉक सक्रिय है।',
+    lockBioPendingHint: 'चालू है — सेटअप पूरा करने के लिए सीधे Chrome या इंस्टॉल ऐप में खोलें।',
+    lockBioSetupNow: 'अभी सेटअप करें',
+    lockSaved: 'सुरक्षा सेटिंग्स सहेजी गईं',
+    lockDisabled: 'ऐप लॉक बंद कर दिया गया',
+    lockNow: 'अभी लॉक करें',
+    lockScreenSubtitle: 'आगे बढ़ने के लिए यूज़रनेम और पासवर्ड दर्ज करें।',
+    lockRecoverSubtitle: 'अपना यूज़रनेम और रिकवरी फ़ोन नंबर सत्यापित करें।',
+    lockNewPasswordSubtitle: 'नया पासवर्ड बनाएं।',
+    lockUnlockBtn: 'अनलॉक करें',
+    lockUseFingerprint: 'फ़िंगरप्रिंट से अनलॉक करें',
+    lockForgotPassword: 'पासवर्ड भूल गए?',
+    lockVerifyBtn: 'सत्यापित करें',
+    lockNewPassword: 'नया पासवर्ड',
+    lockInvalidCreds: 'गलत यूज़रनेम या पासवर्ड।',
+    lockRecoveryMismatch: 'यूज़रनेम या रिकवरी फ़ोन नंबर मेल नहीं खाया।',
+    lockUsernameRequired: 'यूज़रनेम कम से कम 2 अक्षरों का होना चाहिए।',
+    lockPasswordShort: 'पासवर्ड कम से कम 4 अक्षरों का होना चाहिए।',
+    lockPhoneInvalid: 'सही रिकवरी फ़ोन नंबर दर्ज करें।',
+    lockTooManyAttempts: 'बहुत अधिक गलत प्रयास। कृपया प्रतीक्षा करें',
   },
   es: {
     ...({} as Record<TranslationKey, string>),

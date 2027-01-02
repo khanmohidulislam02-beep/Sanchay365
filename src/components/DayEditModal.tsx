@@ -64,12 +64,16 @@ export const DayEditModal: React.FC<DayEditModalProps> = ({
     const numeric = Math.max(0, Math.min(100000000, Number(amountInput) || 0));
     const effectiveSaved = saved;
     const finalAmount = effectiveSaved ? (numeric > 0 ? numeric : target) : numeric;
+    const existing = entries[day];
     onSave({
       day,
       saved: effectiveSaved,
       amount: effectiveSaved ? finalAmount : 0,
       note: note.trim().slice(0, 240),
-      savedAt: effectiveSaved ? entries[day]?.savedAt || getTodayISO() : '',
+      savedAt: effectiveSaved ? existing?.savedAt || getTodayISO() : '',
+      ...(effectiveSaved
+        ? { paidAtMs: existing?.saved && existing.paidAtMs ? existing.paidAtMs : Date.now() }
+        : {}),
     });
     onClose();
   };

@@ -14,7 +14,7 @@ export type AppTab = 'home' | 'grid' | 'insights' | 'settings';
 
 export type GridStatusFilter = 'all' | 'saved' | 'remaining' | 'today';
 
-export type SettingsSubView = 'main' | 'plan' | 'language' | 'data';
+export type SettingsSubView = 'main' | 'plan' | 'language' | 'data' | 'security';
 
 export interface CurrencyOption {
   code: CurrencyCode;
@@ -41,6 +41,7 @@ export interface SavingsEntry {
   amount: number;
   note: string;
   savedAt: string; // ISO YYYY-MM-DD or empty
+  paidAtMs?: number; // Epoch ms when marked paid, for newest-first ordering
 }
 
 export type EntriesMap = Record<number, SavingsEntry>;

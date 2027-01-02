@@ -193,6 +193,7 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
       amount: targetAmount,
       note: note.trim().slice(0, 240),
       savedAt: getTodayISO(),
+      paidAtMs: Date.now(),
     });
     onClose();
   };

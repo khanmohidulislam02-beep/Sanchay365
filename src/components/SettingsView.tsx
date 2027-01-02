@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   Check,
   ChevronRight,
@@ -17,6 +17,7 @@ import {
   Phone,
   Plus,
   RotateCcw,
+  ShieldCheck,
   SlidersHorizontal,
   Sun,
   Trash2,
@@ -26,6 +27,8 @@ import {
 import { User } from 'firebase/auth';
 import { formatCurrency, formatDigits, TranslationKey } from '../i18n/translations';
 import { getDayTarget, getTotalGoal } from '../lib/savings';
+import { AppLockConfig } from '../lib/appLock';
+import { SecuritySettingsView } from './SecuritySettingsView';
 import {
   CURRENCIES,
   LanguageConfig,
@@ -53,7 +56,13 @@ interface SettingsViewProps {
   onSyncLocalToCloud: () => void;
   onExportCsv: () => void;
   onExportJson: () => void;
+  onImportCsv: (file: File) => void;
+  onImportJson: (file: File) => void;
   onOpenReset: () => void;
+  appLock: AppLockConfig;
+  onUpdateAppLock: (next: AppLockConfig) => void;
+  onLockNow: () => void;
+  onNotify: (msg: string) => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -76,8 +85,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSyncLocalToCloud,
   onExportCsv,
   onExportJson,
+  onImportCsv,
+  onImportJson,
   onOpenReset,
+  appLock,
+  onUpdateAppLock,
+  onLockNow,
+  onNotify,
 }) => {
+  const csvInputRef = useRef<HTMLInputElement | null>(null);
+  const jsonInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleFileChange = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    handler: (file: File) => void
+  ) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      handler(file);
+    }
+    e.target.value = '';
+  };
+
   // --- Sub-view: Savings Plan & Currency ---
   if (subView === 'plan') {
     const day1 = getDayTarget(1, settings);
@@ -470,7 +499,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           )}
         </section>
 
-        {/* Export Backup */}
+        {/* Export & Import Backup */}
         <section className="rounded-2xl bg-white dark:bg-[#121A18] border border-[#E1E7E4] dark:border-[#202C29] p-5 sm:p-6 space-y-4">
           <h2 className="text-sm font-semibold text-[#111C19] dark:text-[#ECF2F0]">
             {t('settingsData')}
@@ -492,6 +521,46 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <Download className="w-4 h-4" />
               <span>{t('exportJson')}</span>
             </button>
+          </div>
+
+          <div className="pt-4 border-t border-[#EAEFEC] dark:border-[#1E2B27] space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                ref={csvInputRef}
+                type="file"
+                accept=".csv,text/csv"
+                className="hidden"
+                onChange={(e) => handleFileChange(e, onImportCsv)}
+              />
+              <input
+                ref={jsonInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(e) => handleFileChange(e, onImportJson)}
+              />
+              <button
+                type="button"
+                disabled={syncing}
+                onClick={() => csvInputRef.current?.click()}
+                className="min-h-[48px] px-4 py-2.5 rounded-xl border border-[#15803D]/40 bg-[#16A34A]/12 hover:bg-[#16A34A]/18 dark:border-[#22C55E]/45 dark:bg-[#22C55E]/14 dark:hover:bg-[#22C55E]/20 text-sm font-medium text-[#166534] dark:text-[#6EE79A] inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+              >
+                <Upload className="w-4 h-4" />
+                <span>{t('importCsv')}</span>
+              </button>
+              <button
+                type="button"
+                disabled={syncing}
+                onClick={() => jsonInputRef.current?.click()}
+                className="min-h-[48px] px-4 py-2.5 rounded-xl border border-[#15803D]/40 bg-[#16A34A]/12 hover:bg-[#16A34A]/18 dark:border-[#22C55E]/45 dark:bg-[#22C55E]/14 dark:hover:bg-[#22C55E]/20 text-sm font-medium text-[#166534] dark:text-[#6EE79A] inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+              >
+                <Upload className="w-4 h-4" />
+                <span>{t('importJson')}</span>
+              </button>
+            </div>
+            <p className="text-xs text-[#556660] dark:text-[#8FA39C] leading-relaxed">
+              {t('importHint')}
+            </p>
           </div>
         </section>
 
@@ -515,6 +584,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </button>
         </section>
       </div>
+    );
+  }
+
+  // --- Sub-view: Lock & Security ---
+  if (subView === 'security') {
+    return (
+      <SecuritySettingsView
+        config={appLock}
+        t={t}
+        onUpdateConfig={onUpdateAppLock}
+        onLockNow={onLockNow}
+        onNotify={onNotify}
+      />
     );
   }
 
@@ -582,6 +664,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </p>
               <p className="text-[11px] sm:text-xs text-[#556660] dark:text-[#8FA39C] truncate mt-0.5 leading-tight">
                 {user ? `${t('syncedAccount')} · ${user.email ?? ''}` : t('guestMode')}
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-[#7A8E87] shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onChangeSubView('security')}
+          className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#F8FAF9] dark:hover:bg-[#161F1C] transition-colors cursor-pointer min-h-[52px] sm:min-h-[62px]"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-[#0D7A5F]/10 dark:bg-[#2CC49B]/12 text-[#0D7A5F] dark:text-[#2CC49B] flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[13px] sm:text-sm font-semibold text-[#111C19] dark:text-[#ECF2F0] truncate leading-tight">
+                {t('settingsSecurity')}
+              </p>
+              <p className="text-[11px] sm:text-xs text-[#556660] dark:text-[#8FA39C] truncate mt-0.5 leading-tight">
+                {appLock.enabled ? t('toggleOn') : t('toggleOff')}
+                {appLock.biometricEnabled ? ` · ${t('lockFingerprintTitle')}` : ''}
               </p>
             </div>
           </div>

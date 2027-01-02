@@ -10,6 +10,7 @@ import {
   Settings,
   Sun,
 } from 'lucide-react';
+import { AppLockScreen } from './components/AppLockScreen';
 import { ConfirmModal } from './components/ConfirmModal';
 import { DashboardView } from './components/DashboardView';
 import { DayEditModal } from './components/DayEditModal';
@@ -46,6 +47,11 @@ import {
   testConnection,
 } from './lib/firebase';
 import {
+  AppLockConfig,
+  loadAppLockConfig,
+  saveAppLockConfig,
+} from './lib/appLock';
+import {
   computeSavingsStats,
   getDayDate,
   getDayTarget,
@@ -58,6 +64,8 @@ import {
   loadLocalEntries,
   loadLocalLanguages,
   loadLocalSettings,
+  parseImportedCSV,
+  parseImportedJSON,
   saveLocalEntries,
   saveLocalLanguages,
   saveLocalSettings,
@@ -74,6 +82,8 @@ function AppShell() {
   const [settings, setSettings] = useState<UserSettings>(() => loadLocalSettings());
   const [entries, setEntries] = useState<EntriesMap>(() => loadLocalEntries());
   const [languages, setLanguages] = useState<LanguageConfig[]>(() => loadLocalLanguages());
+  const [appLock, setAppLock] = useState<AppLockConfig>(() => loadAppLockConfig());
+  const [isUnlocked, setIsUnlocked] = useState<boolean>(() => !loadAppLockConfig().enabled);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -108,6 +118,14 @@ function AppShell() {
     setToast(msg);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 2600);
+  }, []);
+
+  const handleUpdateAppLock = useCallback((next: AppLockConfig) => {
+    setAppLock(next);
+    saveAppLockConfig(next);
+    if (!next.enabled) {
+      setIsUnlocked(true);
+    }
   }, []);
 
   // Resolve active language (always safely falls back to locked English)
@@ -364,6 +382,82 @@ function AppShell() {
     showToast(t('resetAll'));
   }, [authReady, user, updateSettings, closeResetModal, showToast, t]);
 
+  const handleImportCsv = useCallback(
+    async (file: File) => {
+      if (file.size > 5 * 1024 * 1024) {
+        showToast(t('importFailed'));
+        return;
+      }
+      setSyncing(true);
+      try {
+        const text = await file.text();
+        const parsed = parseImportedCSV(text);
+        setEntries((prev) => ({ ...prev, ...parsed.entries }));
+        if (authReady && user && parsed.entryCount > 0) {
+          await batchUploadEntries(user.uid, parsed.entries);
+        }
+        showToast(
+          `${t('importSuccess')} · ${formatDigits(parsed.savedCount, settings.numeralSystem)} ${t('days')}`
+        );
+      } catch (err) {
+        console.error('CSV import failed:', err);
+        showToast(t('importFailed'));
+      } finally {
+        setSyncing(false);
+      }
+    },
+    [authReady, user, settings.numeralSystem, showToast, t]
+  );
+
+  const handleImportJson = useCallback(
+    async (file: File) => {
+      if (file.size > 5 * 1024 * 1024) {
+        showToast(t('importFailed'));
+        return;
+      }
+      setSyncing(true);
+      try {
+        const text = await file.text();
+        const parsed = parseImportedJSON(text);
+        let mergedSettings = settings;
+        if (parsed.settings) {
+          mergedSettings = { ...settings, ...parsed.settings };
+          setSettings(mergedSettings);
+        }
+        if (parsed.languages) {
+          setLanguages(ensureLockedEnglish(parsed.languages));
+        }
+        if (parsed.entryCount > 0) {
+          setEntries((prev) => ({ ...prev, ...parsed.entries }));
+        }
+        if (authReady && user) {
+          if (parsed.settings) {
+            await saveUserProfile(user.uid, mergedSettings);
+          }
+          if (parsed.languages) {
+            for (const lang of parsed.languages) {
+              if (lang.id !== 'en') {
+                await saveUserLanguage(user.uid, lang);
+              }
+            }
+          }
+          if (parsed.entryCount > 0) {
+            await batchUploadEntries(user.uid, parsed.entries);
+          }
+        }
+        showToast(
+          `${t('importSuccess')} · ${formatDigits(parsed.savedCount, settings.numeralSystem)} ${t('days')}`
+        );
+      } catch (err) {
+        console.error('JSON import failed:', err);
+        showToast(t('importFailed'));
+      } finally {
+        setSyncing(false);
+      }
+    },
+    [authReady, user, settings, showToast, t]
+  );
+
   // Derived analytics
   const stats = useMemo(
     () => computeSavingsStats(entries, settings, activeLanguage.baseLocale, settings.numeralSystem),
@@ -388,6 +482,7 @@ function AppShell() {
       if (nav.settingsSubView === 'plan') return t('settingsPlan');
       if (nav.settingsSubView === 'language') return t('settingsLanguage');
       if (nav.settingsSubView === 'data') return t('settingsData');
+      if (nav.settingsSubView === 'security') return t('settingsSecurity');
       return t('navSettings');
     }
     return t('appName');
@@ -399,6 +494,17 @@ function AppShell() {
     { key: 'insights', label: t('navInsights'), icon: BarChart3 },
     { key: 'settings', label: t('navSettings'), icon: Settings },
   ];
+
+  if (appLock.enabled && !isUnlocked) {
+    return (
+      <AppLockScreen
+        config={appLock}
+        t={t}
+        onUnlock={() => setIsUnlocked(true)}
+        onUpdateConfig={handleUpdateAppLock}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen flex bg-[#F6F8F7] text-[#111C19] dark:bg-[#0B1110] dark:text-[#ECF2F0]">
@@ -599,7 +705,13 @@ function AppShell() {
                 )
               }
               onExportJson={() => exportAsJSON(settings, entries, languages)}
+              onImportCsv={handleImportCsv}
+              onImportJson={handleImportJson}
               onOpenReset={openResetModal}
+              appLock={appLock}
+              onUpdateAppLock={handleUpdateAppLock}
+              onLockNow={() => setIsUnlocked(false)}
+              onNotify={showToast}
             />
           )}
         </main>

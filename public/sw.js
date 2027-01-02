@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sanchay-365-v1';
+const CACHE_NAME = 'sanchay-365-v2';
 const FONT_CACHE_NAME = 'sanchay-365-fonts-v1';
 
 const APP_SHELL_ASSETS = [
@@ -79,6 +79,18 @@ self.addEventListener('fetch', (event) => {
 
   // Only handle same-origin requests beyond fonts
   if (url.origin !== self.location.origin) return;
+
+  // Never cache Vite dev modules or source files so live updates always appear immediately
+  const path = url.pathname;
+  if (
+    path.startsWith('/src/') ||
+    path.startsWith('/@') ||
+    path.startsWith('/node_modules/') ||
+    path.endsWith('.tsx') ||
+    path.endsWith('.ts')
+  ) {
+    return;
+  }
 
   // Navigation requests (HTML SPA routes): network-first, fallback to cached index.html
   if (request.mode === 'navigate') {
