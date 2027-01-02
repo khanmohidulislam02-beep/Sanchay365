@@ -1,7 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Check, Trash2 } from 'lucide-react';
 import { formatCurrency, formatDigits, TranslationKey } from '../i18n/translations';
-import { formatShortDate, getDayDate, getDayTarget, getTodayISO } from '../lib/savings';
+import {
+  formatShortDate,
+  getDayDate,
+  getDayTarget,
+  getPaidDateISO,
+  getTodayISO,
+  parseISODate,
+} from '../lib/savings';
 import { EntriesMap, SavingsEntry, UserSettings, getCurrencySymbol } from '../types';
 
 interface DayEditModalProps {
@@ -110,6 +117,16 @@ export const DayEditModal: React.FC<DayEditModalProps> = ({
             <p className="text-xs text-[#556660] dark:text-[#8FA39C] num">
               {dateLabel}
               {isToday ? ` · ${t('today')}` : ''}
+              {entries[day]?.saved && (
+                <>
+                  {' '}· {t('paidOnLabel')}:{' '}
+                  {formatShortDate(
+                    parseISODate(getPaidDateISO(entries[day], settings.startDate)),
+                    locale,
+                    settings.numeralSystem
+                  )}
+                </>
+              )}
             </p>
           </div>
 

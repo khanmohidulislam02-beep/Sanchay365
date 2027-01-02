@@ -149,7 +149,13 @@ export type TranslationKey =
   | 'tapToEdit'
   | 'missedAlertPrefix'
   | 'missedAlertSuffix'
-  | 'missedMoreDays';
+  | 'missedMoreDays'
+  | 'todayUnpaidAlert'
+  | 'paidOnLabel'
+  | 'installmentLabel'
+  | 'slotLabel'
+  | 'depositNumberSuffix'
+  | 'notPaidSuffix';
 
 export const EDITABLE_TRANSLATION_KEYS: TranslationKey[] = [
   'appName',
@@ -323,6 +329,12 @@ export const BASE_TRANSLATIONS: Record<BaseLocale, Record<TranslationKey, string
     missedAlertPrefix: 'Not paid:',
     missedAlertSuffix: '— tap to pay',
     missedMoreDays: 'more',
+    todayUnpaidAlert: 'Not paid today:',
+    paidOnLabel: 'Paid on',
+    installmentLabel: 'Counts as today',
+    slotLabel: 'Amount #',
+    depositNumberSuffix: 'deposit',
+    notPaidSuffix: 'not paid',
   },
   bn: {
     appName: 'সঞ্চয় ৩৬৫',
@@ -474,6 +486,12 @@ export const BASE_TRANSLATIONS: Record<BaseLocale, Record<TranslationKey, string
     missedAlertPrefix: 'জমা দেওয়া হয়নি:',
     missedAlertSuffix: '— পে করতে ট্যাপ করুন',
     missedMoreDays: 'টি আরও',
+    todayUnpaidAlert: 'আজকে জমা দেওয়া হয়নি:',
+    paidOnLabel: 'জমার তারিখ',
+    installmentLabel: 'আজকের কিস্তি হিসেবে জমা হবে',
+    slotLabel: 'টাকার স্লট #',
+    depositNumberSuffix: 'নম্বর জমা',
+    notPaidSuffix: 'দেওয়া হয়নি',
   },
   hi: {
     appName: 'संचय 365',
@@ -625,6 +643,12 @@ export const BASE_TRANSLATIONS: Record<BaseLocale, Record<TranslationKey, string
     missedAlertPrefix: 'जमा नहीं हुआ:',
     missedAlertSuffix: '— भरने के लिए टैप करें',
     missedMoreDays: 'और दिन',
+    todayUnpaidAlert: 'आज जमा नहीं हुआ:',
+    paidOnLabel: 'जमा तिथि',
+    installmentLabel: 'आज की किस्त के रूप में जमा होगा',
+    slotLabel: 'राशि #',
+    depositNumberSuffix: 'नंबर जमा',
+    notPaidSuffix: 'जमा नहीं हुआ',
   },
   es: {
     ...({} as Record<TranslationKey, string>),

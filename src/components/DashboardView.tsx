@@ -1,7 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, Clock, Eye, Plus } from 'lucide-react';
 import { formatCurrency, formatDigits, TranslationKey } from '../i18n/translations';
-import { formatShortDate, getDayDate } from '../lib/savings';
+import {
+  formatShortDate,
+  getDayDate,
+  getPaidDatesSet,
+  getTodayISO,
+  parseISODate,
+  toISODateString,
+} from '../lib/savings';
 import { EntriesMap, SavingsStats, UserSettings, getCurrencySymbol } from '../types';
 
 interface DashboardViewProps {
@@ -54,19 +61,73 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const currencySymbol = getCurrencySymbol(settings.currencyCode);
   const showBalanceTap = settings.showBalanceTap !== false;
 
-  // Find all past challenge days (strictly before today) that haven't been paid yet
-  const missedDays = useMemo(() => {
-    const list: number[] = [];
+  // Check which calendar challenge days have at least one deposit recorded on that date (savedAt)
+  const paidDates = useMemo(
+    () => getPaidDatesSet(entries, settings.startDate),
+    [entries, settings.startDate]
+  );
+
+  const todayISO = getTodayISO();
+
+  // Rule: 1 deposit is expected each calendar day from Day 1 through today (stats.todayDay).
+  // Once completedDays >= todayDay, all expected daily deposits are covered and no alert shows.
+  // If any deposit is still owed, display the exact unpaid calendar date(s) with sequential deposit numbers.
+  const unpaidAlertItems = useMemo(() => {
+    const unpaidCount = Math.max(0, stats.todayDay - stats.completedDays);
+    if (unpaidCount === 0) return [];
+
+    const candidates: { key: string; dateLabel: string }[] = [];
+
     for (let day = 1; day < stats.todayDay; day++) {
-      if (!entries[day]?.saved) {
-        list.push(day);
+      const dateObj = getDayDate(settings.startDate, day);
+      const dayISO = toISODateString(dateObj);
+      if (!paidDates.has(dayISO)) {
+        candidates.push({
+          key: `past-${day}`,
+          dateLabel: formatShortDate(dateObj, locale, settings.numeralSystem),
+        });
       }
     }
-    return list;
-  }, [entries, stats.todayDay]);
 
-  const visibleMissed = missedDays.slice(-3); // show most recent up to 3 dates inline
-  const extraMissedCount = Math.max(0, missedDays.length - visibleMissed.length);
+    if (!paidDates.has(todayISO)) {
+      candidates.push({
+        key: `today-${todayISO}`,
+        dateLabel: formatShortDate(parseISODate(todayISO), locale, settings.numeralSystem),
+      });
+    }
+
+    // If catching up reduced unpaidCount below raw calendar gaps, keep the latest unpaid date(s)
+    // (preserving today whenever today itself isn't paid yet).
+    const selected =
+      candidates.length >= unpaidCount
+        ? candidates.slice(-unpaidCount)
+        : candidates.length > 0
+          ? candidates
+          : Array.from({ length: unpaidCount }, (_, idx) => {
+              const fallbackDay = Math.max(1, stats.todayDay - unpaidCount + 1 + idx);
+              const dateObj = getDayDate(settings.startDate, fallbackDay);
+              return {
+                key: `owed-${fallbackDay}`,
+                dateLabel: formatShortDate(dateObj, locale, settings.numeralSystem),
+              };
+            });
+
+    return selected.map((item, idx) => ({
+      ...item,
+      installmentNo: stats.completedDays + idx + 1,
+    }));
+  }, [
+    paidDates,
+    settings.startDate,
+    stats.todayDay,
+    stats.completedDays,
+    todayISO,
+    locale,
+    settings.numeralSystem,
+  ]);
+
+  const visibleAlertItems = unpaidAlertItems.slice(-2); // show latest up to 2 clearly inline
+  const extraAlertCount = Math.max(0, unpaidAlertItems.length - visibleAlertItems.length);
 
   // Filled Red Percentage Orb (using the donut chart's #E53935 red & #B91C1C border)
   const clampedPct = Math.max(0, Math.min(100, stats.percent));
@@ -87,45 +148,31 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="space-y-3.5 sm:space-y-4">
-      {/* 0. Red Missed Payment Alert Line (directly beneath header whenever past day is unpaid) */}
-      {missedDays.length > 0 && (
-        <div
+      {/* 0. Red Unpaid Alert Line — tap anywhere to open the full 1–365 unpaid calendar */}
+      {unpaidAlertItems.length > 0 && (
+        <button
+          type="button"
           role="alert"
-          className="rounded-xl border border-[#DC2626]/35 bg-[#FEF2F2] dark:border-[#EF4444]/45 dark:bg-[#2A1414] px-3.5 py-2.5 flex items-center gap-2.5 text-xs sm:text-[13px] text-[#991B1B] dark:text-[#FCA5A5]"
+          onClick={onOpenQuickPay}
+          className="w-full text-left rounded-xl border border-[#DC2626]/35 bg-[#FEF2F2] hover:bg-[#FEE2E2]/80 dark:border-[#EF4444]/45 dark:bg-[#2A1414] dark:hover:bg-[#351818] px-3.5 py-2.5 flex items-center gap-2.5 text-xs sm:text-[13px] text-[#991B1B] dark:text-[#FCA5A5] transition-colors cursor-pointer active:scale-[0.99]"
         >
           <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626] dark:text-[#F87171]" />
-          <div className="flex-1 min-w-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 leading-snug">
-            <span className="font-semibold shrink-0">{t('missedAlertPrefix')}</span>
-            {visibleMissed.map((day, idx) => {
-              const dateLabel = formatShortDate(
-                getDayDate(settings.startDate, day),
-                locale,
-                settings.numeralSystem
-              );
-              return (
-                <button
-                  key={day}
-                  type="button"
-                  onClick={() => onEditDay(day)}
-                  className="num font-semibold underline decoration-[#DC2626]/60 dark:decoration-[#F87171]/60 underline-offset-2 hover:text-[#7F1D1D] dark:hover:text-white cursor-pointer"
-                >
-                  {dateLabel}
-                  {idx < visibleMissed.length - 1 ? ',' : ''}
-                </button>
-              );
-            })}
-            {extraMissedCount > 0 && (
-              <button
-                type="button"
-                onClick={() => onOpenDaysPopup('remaining')}
-                className="num font-medium underline underline-offset-2 cursor-pointer"
-              >
-                (+{formatDigits(extraMissedCount, settings.numeralSystem)} {t('missedMoreDays')})
-              </button>
+          <div className="flex-1 min-w-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug">
+            {visibleAlertItems.map((item, idx) => (
+              <span key={item.key} className="num font-semibold">
+                {item.dateLabel} ({formatDigits(item.installmentNo, settings.numeralSystem)}{' '}
+                {t('depositNumberSuffix')})
+                {idx < visibleAlertItems.length - 1 ? ',' : ''}
+              </span>
+            ))}
+            <span className="font-semibold">{t('notPaidSuffix')}</span>
+            {extraAlertCount > 0 && (
+              <span className="num font-medium opacity-85">
+                (+{formatDigits(extraAlertCount, settings.numeralSystem)} {t('missedMoreDays')})
+              </span>
             )}
-            <span className="opacity-85 hidden sm:inline">{t('missedAlertSuffix')}</span>
           </div>
-        </div>
+        </button>
       )}
 
       {/* 1. Saved Days & Remaining Days popup triggers (directly below header) */}

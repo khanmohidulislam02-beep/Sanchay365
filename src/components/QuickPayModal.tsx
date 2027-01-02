@@ -10,11 +10,14 @@ import {
 import { formatCurrency, formatDigits, TranslationKey } from '../i18n/translations';
 import {
   TOTAL_DAYS,
+  dateISOToChallengeDay,
   formatShortDate,
   getDayDate,
   getDayTarget,
+  getTodayChallengeDay,
   getTodayISO,
   parseISODate,
+  toISODateString,
 } from '../lib/savings';
 import { EntriesMap, SavingsEntry, UserSettings } from '../types';
 
@@ -30,21 +33,6 @@ interface QuickPayModalProps {
 
 function normalizeAsciiDigits(raw: string): string {
   return raw.replace(/[০-৯]/g, (ch) => String('০১২৩৪৫৬৭৮৯'.indexOf(ch)));
-}
-
-function dateISOToChallengeDay(startDate: string, targetISO: string): number {
-  const start = parseISODate(startDate);
-  const picked = parseISODate(targetISO);
-  const startUtc = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
-  const pickedUtc = Date.UTC(picked.getFullYear(), picked.getMonth(), picked.getDate());
-  return Math.floor((pickedUtc - startUtc) / 86400000) + 1;
-}
-
-function toISODateString(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
 }
 
 export const QuickPayModal: React.FC<QuickPayModalProps> = ({
@@ -385,6 +373,11 @@ export const QuickPayModal: React.FC<QuickPayModalProps> = ({
                       <p className="num text-base font-semibold text-[#111C19] dark:text-[#ECF2F0] mt-0.5">
                         {t('day')} {formatDigits(selectedDay, settings.numeralSystem)} ·{' '}
                         {selectedDateLabel}
+                      </p>
+                      <p className="num text-[11px] text-[#0D7A5F] dark:text-[#2CC49B] mt-0.5">
+                        {t('installmentLabel')} ({t('day')}{' '}
+                        {formatDigits(getTodayChallengeDay(settings.startDate), settings.numeralSystem)}{' '}
+                        · {formatShortDate(parseISODate(getTodayISO()), locale, settings.numeralSystem)})
                       </p>
                     </div>
                     <p className="num text-2xl font-semibold text-[#0D7A5F] dark:text-[#2CC49B]">

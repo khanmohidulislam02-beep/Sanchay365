@@ -18,6 +18,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { GridView } from './components/GridView';
 import { InsightsView } from './components/InsightsView';
 import { LanguageEditorModal } from './components/LanguageEditorModal';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { QuickPayModal } from './components/QuickPayModal';
 import { SettingsView } from './components/SettingsView';
 import { useHistoryNav } from './hooks/useHistoryNav';
@@ -482,6 +484,8 @@ function AppShell() {
             <Cloud className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">{user ? user.displayName || user.email || t('syncedAccount') : t('signInGoogle')}</span>
           </button>
+
+          <PWAInstallButton label="Install App" />
         </div>
       </aside>
 
@@ -506,6 +510,9 @@ function AppShell() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {/* Compact PWA Install button (auto-hides once installed) */}
+            <PWAInstallButton compact label="Install App" />
+
             {/* Mobile quick theme toggle */}
             <button
               type="button"
@@ -528,7 +535,7 @@ function AppShell() {
         </header>
 
         {/* Scrollable Workspace */}
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 pb-24 lg:pb-10">
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 sm:py-7 pb-20 lg:pb-10">
           {nav.tab === 'home' && (
             <DashboardView
               stats={stats}
@@ -688,6 +695,7 @@ function AppShell() {
           {toast}
         </div>
       )}
+      <OfflineIndicator />
     </div>
   );
 }

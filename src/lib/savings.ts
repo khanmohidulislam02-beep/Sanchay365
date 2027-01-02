@@ -53,12 +53,43 @@ export function formatShortDate(
   return `${day} ${month}`;
 }
 
-export function getTodayChallengeDay(startDate: string): number {
+export function toISODateString(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function dateISOToChallengeDay(startDate: string, targetISO: string): number {
   const start = parseISODate(startDate);
-  const now = new Date();
+  const picked = parseISODate(targetISO);
   const startUtc = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
-  const nowUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const diffDays = Math.floor((nowUtc - startUtc) / 86400000) + 1;
+  const pickedUtc = Date.UTC(picked.getFullYear(), picked.getMonth(), picked.getDate());
+  return Math.floor((pickedUtc - startUtc) / 86400000) + 1;
+}
+
+export function getPaidDateISO(
+  entry: { day: number; savedAt?: string },
+  startDate: string
+): string {
+  if (entry.savedAt && /^\d{4}-\d{2}-\d{2}$/.test(entry.savedAt)) {
+    return entry.savedAt;
+  }
+  return toISODateString(getDayDate(startDate, entry.day));
+}
+
+export function getPaidDatesSet(entries: EntriesMap, startDate: string): Set<string> {
+  const set = new Set<string>();
+  for (const entry of Object.values(entries)) {
+    if (entry?.saved) {
+      set.add(getPaidDateISO(entry, startDate));
+    }
+  }
+  return set;
+}
+
+export function getTodayChallengeDay(startDate: string): number {
+  const diffDays = dateISOToChallengeDay(startDate, getTodayISO());
   if (diffDays < 1) return 1;
   if (diffDays > TOTAL_DAYS) return TOTAL_DAYS;
   return diffDays;
@@ -122,8 +153,21 @@ export function computeSavingsStats(
 
   let totalSaved = 0;
   let completedDays = 0;
+  const paidDates = getPaidDatesSet(entries, settings.startDate);
+
+  // Best streak by actual calendar payment dates (any envelope paid on a day counts)
   let bestStreak = 0;
   let runningStreak = 0;
+  for (let d = 1; d <= todayDay; d++) {
+    const dayISO = toISODateString(getDayDate(settings.startDate, d));
+    if (paidDates.has(dayISO)) {
+      runningStreak += 1;
+      if (runningStreak > bestStreak) bestStreak = runningStreak;
+    } else {
+      runningStreak = 0;
+    }
+  }
+
   let expectedByToday = 0;
 
   const monthly: MonthlyBucket[] = MONTH_DAY_LENGTHS.map((len, idx) => {
@@ -165,10 +209,6 @@ export function computeSavingsStats(
       completedDays += 1;
       monthly[mIdx].saved += amount;
       monthly[mIdx].savedDays += 1;
-      runningStreak += 1;
-      if (runningStreak > bestStreak) bestStreak = runningStreak;
-    } else {
-      runningStreak = 0;
     }
 
     // Sample cumulative chart at every 15th day plus day 1, todayDay, and day 365 for smooth responsive rendering
@@ -186,11 +226,13 @@ export function computeSavingsStats(
     bucket.remaining = Math.max(0, bucket.target - bucket.saved);
   }
 
-  // Current streak ending at todayDay (or yesterday if today isn't saved yet)
+  // Current streak ending at todayDay (or yesterday if today isn't paid yet)
   let currentStreak = 0;
-  const anchorDay = entries[todayDay]?.saved ? todayDay : todayDay - 1;
+  const todayISO = toISODateString(getDayDate(settings.startDate, todayDay));
+  const anchorDay = paidDates.has(todayISO) ? todayDay : todayDay - 1;
   for (let d = anchorDay; d >= 1; d--) {
-    if (entries[d]?.saved) {
+    const dayISO = toISODateString(getDayDate(settings.startDate, d));
+    if (paidDates.has(dayISO)) {
       currentStreak += 1;
     } else {
       break;

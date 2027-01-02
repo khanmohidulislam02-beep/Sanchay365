@@ -3,9 +3,12 @@ import { ArrowLeft, Check, Clock, Search, X } from 'lucide-react';
 import { formatCurrency, formatDigits, TranslationKey } from '../i18n/translations';
 import {
   TOTAL_DAYS,
+  dateISOToChallengeDay,
   formatShortDate,
   getDayDate,
   getDayTarget,
+  getPaidDateISO,
+  parseISODate,
 } from '../lib/savings';
 import { EntriesMap, UserSettings } from '../types';
 
@@ -42,8 +45,17 @@ export const DaysListModal: React.FC<DaysListModalProps> = ({
       if (mode === 'saved' && isSaved) list.push(day);
       if (mode === 'remaining' && !isSaved) list.push(day);
     }
+    if (mode === 'saved') {
+      // Order saved deposits chronologically by actual payment date (installment order)
+      list.sort((a, b) => {
+        const dateA = getPaidDateISO(entries[a], settings.startDate);
+        const dateB = getPaidDateISO(entries[b], settings.startDate);
+        if (dateA !== dateB) return dateA.localeCompare(dateB);
+        return a - b;
+      });
+    }
     return list;
-  }, [mode, entries]);
+  }, [mode, entries, settings.startDate]);
 
   const filteredDays = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -51,16 +63,29 @@ export const DaysListModal: React.FC<DaysListModalProps> = ({
     const ascii = normalizeAsciiDigits(q);
     return days.filter((day) => {
       if (String(day).includes(ascii)) return true;
-      const dateStr = formatShortDate(
-        getDayDate(settings.startDate, day),
-        locale,
-        settings.numeralSystem
-      ).toLowerCase();
-      if (dateStr.includes(q)) return true;
-      const noteStr = (entries[day]?.note ?? '').toLowerCase();
+      const entry = entries[day];
+      if (mode === 'saved' && entry?.saved) {
+        const paidISO = getPaidDateISO(entry, settings.startDate);
+        const paidChallengeDay = dateISOToChallengeDay(settings.startDate, paidISO);
+        if (String(paidChallengeDay).includes(ascii)) return true;
+        const paidDateStr = formatShortDate(
+          parseISODate(paidISO),
+          locale,
+          settings.numeralSystem
+        ).toLowerCase();
+        if (paidDateStr.includes(q)) return true;
+      } else {
+        const dateStr = formatShortDate(
+          getDayDate(settings.startDate, day),
+          locale,
+          settings.numeralSystem
+        ).toLowerCase();
+        if (dateStr.includes(q)) return true;
+      }
+      const noteStr = (entry?.note ?? '').toLowerCase();
       return noteStr.includes(q);
     });
-  }, [days, search, settings.startDate, settings.numeralSystem, locale, entries]);
+  }, [days, search, mode, settings.startDate, settings.numeralSystem, locale, entries]);
 
   if (!mode) return null;
 
@@ -162,8 +187,16 @@ export const DaysListModal: React.FC<DaysListModalProps> = ({
                 const entry = entries[day];
                 const target = getDayTarget(day, settings);
                 const amount = isSavedMode ? entry?.amount ?? target : target;
+                const paidISO =
+                  isSavedMode && entry ? getPaidDateISO(entry, settings.startDate) : '';
+                const paidDayNum =
+                  isSavedMode && paidISO
+                    ? Math.max(1, dateISOToChallengeDay(settings.startDate, paidISO))
+                    : day;
                 const dateLabel = formatShortDate(
-                  getDayDate(settings.startDate, day),
+                  isSavedMode && paidISO
+                    ? parseISODate(paidISO)
+                    : getDayDate(settings.startDate, day),
                   locale,
                   settings.numeralSystem
                 );
@@ -191,9 +224,15 @@ export const DaysListModal: React.FC<DaysListModalProps> = ({
                         </span>
                         <div className="min-w-0">
                           <p className="num text-sm font-semibold text-[#111C19] dark:text-[#ECF2F0] truncate">
-                            {t('day')} {formatDigits(day, settings.numeralSystem)} · {dateLabel}
+                            {t('day')} {formatDigits(paidDayNum, settings.numeralSystem)} · {dateLabel}
                           </p>
-                          {entry?.note ? (
+                          {isSavedMode ? (
+                            <p className="num text-xs text-[#556660] dark:text-[#8FA39C] truncate">
+                              {t('slotLabel')}
+                              {formatDigits(day, settings.numeralSystem)}
+                              {entry?.note ? ` · ${entry.note}` : ''}
+                            </p>
+                          ) : entry?.note ? (
                             <p className="text-xs text-[#556660] dark:text-[#8FA39C] truncate">
                               {entry.note}
                             </p>
